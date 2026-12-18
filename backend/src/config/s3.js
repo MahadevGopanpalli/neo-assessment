@@ -20,7 +20,7 @@ async function uploadFileToS3(file) {
           Key: `${Date.now()}_${file.originalname}`,
           Body: fileContent,
           ContentType: file.mimetype,
-          ACL: 'public-read', 
+          // ACL: 'public-read', 
         };
       
         const data = await s3.upload(params).promise();
