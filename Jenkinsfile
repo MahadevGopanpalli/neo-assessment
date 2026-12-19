@@ -21,7 +21,10 @@ pipeline {
     stage('Backend: build') {
       when {
         branch 'main'
-        anyOf { changeset 'backend/**'; changeset 'Jenkinsfile'; changeset 'deploy/**' }
+        anyOf {
+          triggeredBy 'UserIdCause'   // "Build Now" in the UI always deploys everything
+          changeset 'backend/**'; changeset 'Jenkinsfile'; changeset 'deploy/**'
+        }
       }
       steps {
         dir('backend') {
@@ -35,7 +38,10 @@ pipeline {
     stage('Backend: deploy') {
       when {
         branch 'main'
-        anyOf { changeset 'backend/**'; changeset 'Jenkinsfile'; changeset 'deploy/**' }
+        anyOf {
+          triggeredBy 'UserIdCause'   // "Build Now" in the UI always deploys everything
+          changeset 'backend/**'; changeset 'Jenkinsfile'; changeset 'deploy/**'
+        }
       }
       steps {
         sh '''
@@ -56,7 +62,10 @@ pipeline {
     stage('Backend: health check') {
       when {
         branch 'main'
-        anyOf { changeset 'backend/**'; changeset 'Jenkinsfile'; changeset 'deploy/**' }
+        anyOf {
+          triggeredBy 'UserIdCause'   // "Build Now" in the UI always deploys everything
+          changeset 'backend/**'; changeset 'Jenkinsfile'; changeset 'deploy/**'
+        }
       }
       steps {
         // Any HTTP response (even 404) means the process is up and listening.
@@ -73,7 +82,10 @@ pipeline {
     stage('Frontend: build') {
       when {
         branch 'main'
-        anyOf { changeset 'frontend/**'; changeset 'Jenkinsfile' }
+        anyOf {
+          triggeredBy 'UserIdCause'   // "Build Now" in the UI always deploys everything
+          changeset 'frontend/**'; changeset 'Jenkinsfile'
+        }
       }
       steps {
         withCredentials([
@@ -104,7 +116,10 @@ EOF
     stage('Frontend: deploy') {
       when {
         branch 'main'
-        anyOf { changeset 'frontend/**'; changeset 'Jenkinsfile' }
+        anyOf {
+          triggeredBy 'UserIdCause'   // "Build Now" in the UI always deploys everything
+          changeset 'frontend/**'; changeset 'Jenkinsfile'
+        }
       }
       steps {
         sh '''
