@@ -11,8 +11,13 @@ const fs = require("fs");
 const multer = require("multer")
 const {uploadFileToS3} = require("./config/s3");
 
+const healthRoutes = require("./routes/healthRoutes");
+
 const app = express();
 const upload = multer({ dest: 'uploads/' });
+
+// Registered first so health checks skip sessions, CORS and request logging.
+app.use("/health", healthRoutes);
 
 app.use(
   cookieSession({ name: "session", keys: ["lama"], maxAge: 24 * 60 * 60 * 100 })
