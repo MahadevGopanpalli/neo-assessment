@@ -129,10 +129,17 @@ pipeline {
 
   post {
     success {
-      echo 'Deployment finished.'
-      // Remove unused images older than 7 days. Recent tags stay available for rollback.
-      sh 'docker image prune -af --filter "until=168h" || true'
-      sh 'docker builder prune -f --filter "until=168h" || true'
+      script {
+        // Only the main branch deploys, so only main cleans up.
+        if (env.BRANCH_NAME == 'main') {
+          echo 'Deployment finished.'
+          // Remove unused images older than 7 days. Recent tags stay available for rollback.
+          sh 'docker image prune -af --filter "until=168h" || true'
+          sh 'docker builder prune -f --filter "until=168h" || true'
+        } else {
+          echo "Branch ${env.BRANCH_NAME}: nothing deployed (deploys run only from main)."
+        }
+      }
     }
     failure { echo 'Deployment failed. Check the stage logs above.' }
   }
