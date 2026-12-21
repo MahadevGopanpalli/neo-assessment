@@ -1,5 +1,6 @@
 // Single pipeline for both apps. Run it as a Multibranch Pipeline job; a GitHub webhook
-// fires it on every push/merge, and `branch 'main'` limits deploys to main.
+// fires it on every push/merge. Deploys happen ONLY for new commits on main (a direct push
+// or a merged PR). Other branches, PR builds and manual "Build Now" runs do not deploy.
 // Only the part (backend/frontend) whose files changed is built and deployed.
 pipeline {
   agent any
@@ -24,9 +25,9 @@ pipeline {
   stages {
     stage('Backend: build') {
       when {
-        branch 'main'
+        branch 'main'              // never deploy from other branches or PR builds
+        not { changeRequest() }
         anyOf {
-          triggeredBy 'UserIdCause'   // "Build Now" in the UI always deploys everything
           changeset 'backend/**'; changeset 'Jenkinsfile'; changeset 'deploy/**'
         }
       }
@@ -41,9 +42,9 @@ pipeline {
 
     stage('Backend: deploy') {
       when {
-        branch 'main'
+        branch 'main'              // never deploy from other branches or PR builds
+        not { changeRequest() }
         anyOf {
-          triggeredBy 'UserIdCause'   // "Build Now" in the UI always deploys everything
           changeset 'backend/**'; changeset 'Jenkinsfile'; changeset 'deploy/**'
         }
       }
@@ -65,9 +66,9 @@ pipeline {
 
     stage('Backend: health check') {
       when {
-        branch 'main'
+        branch 'main'              // never deploy from other branches or PR builds
+        not { changeRequest() }
         anyOf {
-          triggeredBy 'UserIdCause'   // "Build Now" in the UI always deploys everything
           changeset 'backend/**'; changeset 'Jenkinsfile'; changeset 'deploy/**'
         }
       }
@@ -85,9 +86,9 @@ pipeline {
 
     stage('Frontend: build') {
       when {
-        branch 'main'
+        branch 'main'              // never deploy from other branches or PR builds
+        not { changeRequest() }
         anyOf {
-          triggeredBy 'UserIdCause'   // "Build Now" in the UI always deploys everything
           changeset 'frontend/**'; changeset 'Jenkinsfile'
         }
       }
@@ -119,9 +120,9 @@ EOF
 
     stage('Frontend: deploy') {
       when {
-        branch 'main'
+        branch 'main'              // never deploy from other branches or PR builds
+        not { changeRequest() }
         anyOf {
-          triggeredBy 'UserIdCause'   // "Build Now" in the UI always deploys everything
           changeset 'frontend/**'; changeset 'Jenkinsfile'
         }
       }
