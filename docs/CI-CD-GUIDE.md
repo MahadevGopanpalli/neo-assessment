@@ -25,7 +25,7 @@ This installs swap, nginx, Java 21, Node 14.21.3, pm2, and Jenkins. It prints th
 
 ## 3. Create the backend secrets (once, on the server)
 ```bash
-sudo -u jenkins nano /var/www/neo/backend/.env
+nano /var/www/neo/backend/.env
 ```
 Use `backend/.envformat` as the template, with these production values:
 ```
@@ -59,13 +59,13 @@ Each merge to `main` now fires the pipeline. If you restrict port 8080 to your I
 
 ## 6. Verify
 ```bash
-sudo -u jenkins pm2 status          # neo-backend: online
+pm2 status        # neo-backend: online
 curl -I http://<EC2-IP>/            # 200 from nginx
 ```
 Make a small change in `backend/` or `frontend/`, merge to `main`, and watch the Jenkins build.
 
 ## Notes and known limits
 - `changeset` only compares against the previous build. If a deploy fails, an unrelated later push will not retry it. Fix and re-run the build manually (Build Now).
-- Jenkins runs as the `jenkins` user and owns `/var/www/neo`. pm2 also runs as `jenkins`, so use `sudo -u jenkins pm2 ...`.
+- Jenkins runs as the `ubuntu` user (systemd override), which also owns `/var/www/neo` and runs pm2, so plain `pm2 status` works.
 - Plain HTTP only. HTTPS needs a domain, then `certbot --nginx`. OAuth providers may require HTTPS callbacks, so a domain is the likely next step.
 - Next optimizations to explore: Docker images, rollback via release directories, a staging branch, Slack notifications, Jenkins behind nginx.

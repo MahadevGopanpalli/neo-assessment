@@ -1,0 +1,38 @@
+# Runs both apps as containers on the single EC2 instance.
+# MongoDB stays on the host (systemd mongod). The host nginx keeps terminating HTTPS and proxies to these.
+#
+#   host nginx :443  /      -> frontend container  127.0.0.1:8081
+#   host nginx :443  /api/  -> backend container   127.0.0.1:5000  (host network, so "localhost" Mongo works)
+#
+# Image tags come from the pipeline (git SHA). Defaults to "latest" for manual runs.
+name: neo
+
+services:
+  backend:
+    image: neo-backend:${BACKEND_TAG:-latest}
+    build:
+      context: ./backend
+    # Host networking keeps MONGO_URI=mongodb://localhost:27017 working unchanged.
+    network_mode: host
+    # Secrets stay on the server, outside git and outside the image.
+    env_file: /var/www/neo/backend/.env
+    volumes:
+      - /var/www/neo/backend/uploads:/app/uploads
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('http').get('http://127.0.0.1:5000/health', r => process.exit(r.statusCode === 200 ? 0 : 1)).on('error', () => process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  frontend:
+    image: neo-frontend:${FRONTEND_TAG:-latest}
+    build:
+      context: ./frontend
+      args:
+        API_URL: ${API_URL:-}
+        FACEBOOK_ID: ${FACEBOOK_ID:-}
+    ports:
+      - "127.0.0.1:8081:80"
+    restart: unless-stopped
