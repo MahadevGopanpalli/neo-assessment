@@ -5,9 +5,10 @@ The old pm2 setup is untouched and kept for reference: `Jenkinsfile.pm2` and `do
 ## How it works
 
 ```
-merge/push to main -> webhook -> Jenkins (Jenkinsfile)
-  backend changed?  docker build neo-backend:<sha>  -> docker compose up -d backend  -> curl /health
-  frontend changed? docker build neo-frontend:<sha> -> docker compose up -d frontend -> curl :8081
+You click "Build with Parameters" on the main branch in Jenkins
+  DEPLOY_BACKEND ticked?  docker build neo-backend:<sha>  -> docker compose up -d backend  -> curl /health
+  DEPLOY_FRONTEND ticked? docker build neo-frontend:<sha> -> docker compose up -d frontend -> curl :8081
+(pushes, merges, PR builds and other branches never deploy)
 ```
 ```
 browser -> host nginx :443 (HTTPS, certbot)
@@ -54,7 +55,7 @@ Design choices (and what to improve later):
 
 4. **Check that the Jenkins credentials `neo-api-url` and `neo-facebook-id` exist.** They are reused. `neo-api-url` should be `https://<your-domain>/api`.
 
-5. **Push these changes to `main`.** The `Jenkinsfile` is in its own changeset list, so both images are built and deployed on that first run.
+5. **Merge these changes to `main`, then deploy by hand:** Jenkins > the job > `main` > **Build with Parameters** > tick what to deploy > Build. The first build after the merge only registers the parameters and deploys nothing, so run it once more. A run started by a push or webhook never deploys.
 
 ## Verify
 ```bash

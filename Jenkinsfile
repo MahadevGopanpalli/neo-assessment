@@ -1,7 +1,7 @@
-// Docker pipeline. Run as a Multibranch Pipeline; the GitHub webhook fires it on every push/merge.
-// Deploys happen ONLY for new commits on main (a direct push or a merged PR).
-// Only the part (backend/frontend) whose files changed is built and deployed.
-// The previous PM2 pipeline is kept in Jenkinsfile.pm2.
+// Docker pipeline with a MANUAL trigger. Deploys happen only when someone clicks
+// "Build with Parameters" on the main branch. Pushes, merges and PR builds never deploy.
+// Choose what to deploy with the DEPLOY_BACKEND / DEPLOY_FRONTEND checkboxes.
+// The previous automatic PM2 pipeline is kept in Jenkinsfile.pm2.
 pipeline {
   agent any
 
@@ -11,20 +11,29 @@ pipeline {
     buildDiscarder(logRotator(numToKeepStr: '10'))
   }
 
+  parameters {
+    booleanParam(name: 'DEPLOY_BACKEND',  defaultValue: true, description: 'Build and deploy the backend image')
+    booleanParam(name: 'DEPLOY_FRONTEND', defaultValue: true, description: 'Build and deploy the frontend image')
+  }
+
   environment {
     COMPOSE_PROJECT_NAME = 'neo'   // same project name from every workspace, so no duplicate containers
   }
 
   stages {
     stage('Prepare') {
-      when { branch 'main'; not { changeRequest() } }
+      when {
+        branch 'main'
+        not { changeRequest() }
+        triggeredBy 'UserIdCause'     // manual start only
+      }
       steps {
         script {
           // Image tag = short git SHA, so every deploy is traceable and can be rolled back to.
           env.IMAGE_TAG = sh(returnStdout: true, script: 'git rev-parse --short=7 HEAD').trim()
         }
         sh 'docker --version && docker compose version'
-        echo "Image tag: ${env.IMAGE_TAG}"
+        echo "Deploying commit ${env.IMAGE_TAG} (backend=${params.DEPLOY_BACKEND}, frontend=${params.DEPLOY_FRONTEND})"
       }
     }
 
@@ -32,9 +41,8 @@ pipeline {
       when {
         branch 'main'
         not { changeRequest() }
-        anyOf {
-          changeset 'backend/**'; changeset 'docker-compose.yml'; changeset 'Jenkinsfile'
-        }
+        triggeredBy 'UserIdCause'
+        expression { params.DEPLOY_BACKEND }
       }
       steps {
         // The Dockerfile runs lint + babel build inside the image build.
@@ -49,9 +57,8 @@ pipeline {
       when {
         branch 'main'
         not { changeRequest() }
-        anyOf {
-          changeset 'backend/**'; changeset 'docker-compose.yml'; changeset 'Jenkinsfile'
-        }
+        triggeredBy 'UserIdCause'
+        expression { params.DEPLOY_BACKEND }
       }
       steps {
         sh '''
@@ -65,9 +72,8 @@ pipeline {
       when {
         branch 'main'
         not { changeRequest() }
-        anyOf {
-          changeset 'backend/**'; changeset 'docker-compose.yml'; changeset 'Jenkinsfile'
-        }
+        triggeredBy 'UserIdCause'
+        expression { params.DEPLOY_BACKEND }
       }
       steps {
         // /health returns 200 only when MongoDB is connected.
@@ -87,9 +93,8 @@ pipeline {
       when {
         branch 'main'
         not { changeRequest() }
-        anyOf {
-          changeset 'frontend/**'; changeset 'docker-compose.yml'; changeset 'Jenkinsfile'
-        }
+        triggeredBy 'UserIdCause'
+        expression { params.DEPLOY_FRONTEND }
       }
       steps {
         withCredentials([
@@ -108,9 +113,8 @@ pipeline {
       when {
         branch 'main'
         not { changeRequest() }
-        anyOf {
-          changeset 'frontend/**'; changeset 'docker-compose.yml'; changeset 'Jenkinsfile'
-        }
+        triggeredBy 'UserIdCause'
+        expression { params.DEPLOY_FRONTEND }
       }
       steps {
         sh '''
@@ -130,14 +134,13 @@ pipeline {
   post {
     success {
       script {
-        // Only the main branch deploys, so only main cleans up.
-        if (env.BRANCH_NAME == 'main') {
+        if (env.BRANCH_NAME == 'main' && env.IMAGE_TAG) {
           echo 'Deployment finished.'
           // Remove unused images older than 7 days. Recent tags stay available for rollback.
           sh 'docker image prune -af --filter "until=168h" || true'
           sh 'docker builder prune -f --filter "until=168h" || true'
         } else {
-          echo "Branch ${env.BRANCH_NAME}: nothing deployed (deploys run only from main)."
+          echo 'Nothing deployed. Deploys run only from a manual build on main.'
         }
       }
     }
