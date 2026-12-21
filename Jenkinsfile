@@ -15,6 +15,10 @@ pipeline {
     APP_ROOT     = '/var/www/neo'
     BACKEND_DIR  = '/var/www/neo/backend'
     FRONTEND_DIR = '/var/www/neo/frontend'
+    // Use the same pm2 process list as the ubuntu login shell and the boot-time pm2 service.
+    PM2_HOME     = '/home/ubuntu/.pm2'
+    // Stop Jenkins from killing the pm2 daemon when the build finishes.
+    JENKINS_NODE_COOKIE = 'dontKillMe'
   }
 
   stages {

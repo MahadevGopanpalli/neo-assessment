@@ -1,0 +1,24 @@
+# /etc/systemd/system/neo-startup.service
+# Boot order: network -> mongod -> wait for port 27017 -> pm2 starts the backend.
+# Install: sudo bash deploy/install-startup.sh
+[Unit]
+Description=Start neo backend (pm2) after MongoDB
+After=network-online.target mongod.service
+Wants=network-online.target mongod.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+User=ubuntu
+Group=ubuntu
+Environment=PM2_HOME=/home/ubuntu/.pm2
+Environment=PATH=/usr/local/bin:/usr/bin:/bin
+WorkingDirectory=/var/www/neo
+# Wait up to 60s for MongoDB to accept connections (does not fail if it never does).
+ExecStartPre=/bin/bash -c 'for i in $(seq 30); do (echo > /dev/tcp/127.0.0.1/27017) 2>/dev/null && exit 0; sleep 2; done; echo "mongod not reachable, starting anyway"; exit 0'
+ExecStart=/usr/local/bin/pm2 startOrRestart /var/www/neo/ecosystem.config.js
+ExecStop=/usr/local/bin/pm2 kill
+TimeoutStartSec=120
+
+[Install]
+WantedBy=multi-user.target

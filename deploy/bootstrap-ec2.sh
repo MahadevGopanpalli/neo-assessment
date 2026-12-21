@@ -4,6 +4,7 @@
 set -euo pipefail
 
 NODE_VERSION="14.21.3"   # matches the README; Angular 10 needs Node <= 14
+DEPLOY_USER="${SUDO_USER:-ubuntu}"   # user that runs Jenkins, pm2 and owns /var/www/neo
 
 # 1. Swap: Jenkins + Angular build + app on a small instance will otherwise run out of RAM.
 if ! swapon --show | grep -q /swapfile; then
@@ -34,11 +35,19 @@ echo "deb [signed-by=/etc/apt/keyrings/jenkins-keyring.asc] https://pkg.jenkins.
   > /etc/apt/sources.list.d/jenkins.list
 apt-get update
 apt-get install -y jenkins
+systemctl stop jenkins
+
+# Run Jenkins as the normal login user so builds, pm2 and deploy files all belong to it.
+mkdir -p /etc/systemd/system/jenkins.service.d
+printf '[Service]\nUser=%s\nGroup=%s\n' "$DEPLOY_USER" "$DEPLOY_USER" \
+  > /etc/systemd/system/jenkins.service.d/override.conf
+chown -R "$DEPLOY_USER:$DEPLOY_USER" /var/lib/jenkins /var/cache/jenkins /var/log/jenkins
+systemctl daemon-reload
 systemctl enable --now jenkins
 
-# 5. Deploy directories owned by jenkins; nginx reads the frontend dir
+# 5. Deploy directories owned by the deploy user; nginx reads the frontend dir
 mkdir -p /var/www/neo/backend /var/www/neo/frontend
-chown -R jenkins:jenkins /var/www/neo
+chown -R "$DEPLOY_USER:$DEPLOY_USER" /var/www/neo
 chmod -R o+rX /var/www/neo
 
 # 6. nginx site
@@ -47,8 +56,9 @@ ln -sf /etc/nginx/sites-available/neo /etc/nginx/sites-enabled/neo
 rm -f /etc/nginx/sites-enabled/default
 nginx -t && systemctl reload nginx
 
-# 7. Restart pm2 apps on reboot, running as the jenkins user
-env PATH="$PATH:/usr/local/bin" pm2 startup systemd -u jenkins --hp /var/lib/jenkins
+# 7. Boot-time startup (mongod, then pm2) is installed separately once MongoDB is installed
+#    and the first deploy has created /var/www/neo/ecosystem.config.js:
+#    sudo bash deploy/install-startup.sh
 
 echo
 echo "Done. Initial Jenkins admin password:"
